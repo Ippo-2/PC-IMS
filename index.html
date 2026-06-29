@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>CompShop Inventory</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eef2f7;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 40px;
+  padding: 40px;
+  align-items: start;   /* prevents left column from stretching */
+}
+
+/* Left side: PCs */
+.left-side {
+  background:#fff;
+  padding:20px;
+  border-radius:12px;
+  box-shadow:0 8px 20px rgba(0,0,0,.15);
+  height: auto;         /* only as tall as its content */
+}
+.left-side h3 {
+  text-align:center;
+  margin-bottom:20px;
+  color:#0d47a1;
+}
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.pc-box {
+  width: 100%;
+  height: 70px;
+  border-radius: 10px;
+  text-align: center;
+  line-height: 70px;
+  font-weight: bold;
+  color: white;
+  cursor: pointer;
+  transition: 0.3s;
+  font-size: 16px;
+}
+.free { background: #4caf50; }   /* Green */
+.used { background: #f44336; }   /* Red */
+.pc-box:hover { opacity: 0.85; }
+
+/* Right side: Form + Table */
+.right-side {
+  display:flex;
+  flex-direction:column;
+  gap:30px;
+}
+.card {
+  background:#fff;
+  padding:20px;
+  border-radius:12px;
+  box-shadow:0 8px 20px rgba(0,0,0,.15);
+}
+.card h3 {
+  text-align:center;
+  margin-bottom:15px;
+  color:#0d47a1;
+}
+
+/* Table */
+table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:14px;
+}
+table th {
+  background:#1565c0;
+  color:white;
+  padding:10px;
+}
+table td {
+  border:1px solid #ddd;
+  padding:8px;
+  text-align:center;
+}
+table tbody tr:nth-child(even){ background:#f7f7f7; }
+table tbody tr:hover{ background:#e3f2fd; }
+
+/* Form */
+label {
+  display:block;
+  margin-bottom:5px;
+  font-weight:bold;
+}
+input, select, button {
+  width:100%;
+  padding:10px;
+  margin-bottom:15px;
+  border:1px solid #ccc;
+  border-radius:6px;
+  font-size:14px;
+}
+button {
+  background:#1565c0;
+  color:white;
+  font-weight:bold;
+  cursor:pointer;
+  transition:0.3s;
+}
+button:hover { opacity:.9; }
+</style>
+</head>
+<body>
+
+<!-- Left side -->
+<div class="left-side">
+  <h3>Computer Status</h3>
+  <div class="container">
+    <div class="pc-box free" id="pc1" onclick="finishPC(1)">PC 1</div>
+    <div class="pc-box free" id="pc2" onclick="finishPC(2)">PC 2</div>
+    <div class="pc-box free" id="pc3" onclick="finishPC(3)">PC 3</div>
+    <div class="pc-box free" id="pc4" onclick="finishPC(4)">PC 4</div>
+    <div class="pc-box free" id="pc5" onclick="finishPC(5)">PC 5</div>
+  </div>
+</div>
+
+<!-- Right side -->
+<div class="right-side">
+  <!-- Form -->
+  <div class="card">
+    <h3>Log PC Usage</h3>
+    <form onsubmit="usePC(event)">
+      <label for="name">User Name:</label>
+      <input type="text" id="name" required>
+
+      <label for="pc">Select PC:</label>
+      <select id="pc" required></select>
+
+      <label for="duration">Duration (minutes):</label>
+      <input type="number" id="duration" min="0" required>
+
+      <button type="submit">Submit</button>
+    </form>
+  </div>
+
+  <!-- Transaction Log -->
+  <div class="card">
+    <h3>Transaction Log</h3>
+    <div class="table-container" style="max-height:400px; overflow-y:auto;">
+      <table id="logTable">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Name</th>
+            <th>PC</th>
+            <th>Duration</th>
+            <th>Status</th>
+            <th>Cost</th>
+            <th>Reference #</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const pcUsers = {};        
+const pcDurations = {};    
+const pcReferences = {};   
+let referenceCounter = 1;  
+
+// ✅ Safe cost calculation with decimals
+const calculateCost = duration => {
+  const safeDuration = Math.max(0, duration); // prevent negative
+  const cost = Math.ceil(safeDuration / 60) * 20;
+  return cost.toFixed(2); // always two decimals
+};
+
+const updateDropdown = () => {
+  const dropdown = document.getElementById("pc");
+  dropdown.innerHTML = "";
+  for(let i=1;i<=5;i++){
+    const box = document.getElementById("pc"+i);
+    if(box.classList.contains("free")){
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = "PC "+i;
+      dropdown.appendChild(opt);
+    }
+  }
+};
+
+const usePC = event => {
+  event.preventDefault();
+  const userName = document.getElementById("name").value;
+  const pcNumber = document.getElementById("pc").value;
+  const duration = Math.max(0, parseInt(document.getElementById("duration").value));
+
+  const box = document.getElementById("pc"+pcNumber);
+  box.classList.remove("free");
+  box.classList.add("used");
+
+  pcUsers[pcNumber] = userName;
+  pcDurations[pcNumber] = duration;
+
+  // Generate reference number once per session
+  const ref = "reference#"+String(referenceCounter).padStart(4,"0");
+  pcReferences[pcNumber] = ref;
+  referenceCounter++;
+
+  const cost = calculateCost(duration);
+  logTransaction(userName, "PC "+pcNumber, duration, "In Use", cost, ref);
+
+  const data = { name:userName, pc:"PC "+pcNumber, duration:duration, status:"In Use", cost:cost, reference:ref };
+  fetch("https://script.google.com/macros/s/AKfycbyw46WhfTxNeb03tjXvW9KryNdg-YB17AgBb0ekAMG0js1ibVBaOAQcEKj2bihtL6PUAg/exec", { method:"POST", body:new URLSearchParams(data) });
+
+  document.querySelector("form").reset();
+  updateDropdown();
+};
+
+const finishPC = pcNumber => {
+  const box = document.getElementById("pc"+pcNumber);
+  if(box.classList.contains("used")){
+    box.classList.remove("used");
+    box.classList.add("free");
+
+    const userName = pcUsers[pcNumber] || "Unknown";
+    const duration = pcDurations[pcNumber] || 0;
+    const ref = pcReferences[pcNumber] || "reference#"+String(referenceCounter).padStart(4,"0");
+
+    // ✅ Show dash for cost in Finish
+    logTransaction(userName, "PC "+pcNumber, duration, "Finish", "-", ref);
+
+    const data = { 
+      name:userName, 
+      pc:"PC "+pcNumber, 
+      duration:duration, 
+      status:"Finish", 
+      cost:"-", 
+      reference:ref 
+    };
+    fetch("https://script.google.com/macros/s/AKfycbyw46WhfTxNeb03tjXvW9KryNdg-YB17AgBb0ekAMG0js1ibVBaOAQcEKj2bihtL6PUAg/exec", { method:"POST", body:new URLSearchParams(data) });
+
+    // Clear stored session data
+    delete pcUsers[pcNumber];
+    delete pcDurations[pcNumber];
+    delete pcReferences[pcNumber];
+
+    updateDropdown();
+  }
+};
+
+const logTransaction = (name, pc, duration, status, cost, ref) => {
+  const tbody = document.querySelector("#logTable tbody");
+  const timestamp = new Date().toLocaleString();
+  tbody.innerHTML += `
+    <tr>
+      <td>${timestamp}</td>
+      <td>${name}</td>
+      <td>${pc}</td>
+      <td>${duration}</td>
+      <td>${status}</td>
+      <td>${cost === "-" ? "-" : "₱" + cost}</td>
+      <td>${ref}</td>
+    </tr>
+  `;
+};
+
+// Initialize dropdown
+updateDropdown();
+</script>
+</body>
+</html>
